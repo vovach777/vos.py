@@ -1,6 +1,6 @@
 """mktext.py FOLDER OUT: everything as text, for places that take only text.
 OUT/vos_base.py is the system with the shell, OUT/NAME.vpk.txt a package to put beside it."""
-import base64, hashlib, os, sys
+import base64, hashlib, json, os, sys, zipfile
 src, out = sys.argv[1:3]
 os.makedirs(out, exist_ok=True)
 
@@ -13,8 +13,10 @@ def lines(d):
 for n in sorted(os.listdir(src)):
     if n.endswith(".vpk"):
         d = open(os.path.join(src, n), "rb").read()
-        open(os.path.join(out, n + ".txt"), "w").write(f"vpk {n} {hashlib.sha256(d).hexdigest()}\n" + lines(d))
+        p = json.loads(zipfile.ZipFile(os.path.join(src, n)).read("package.json"))
+        open(os.path.join(out, n + ".txt"), "w").write(f"vpk {n} {hashlib.sha256(d).hexdigest()} {p['python']}\n" + lines(d))
 d = open(os.path.join(src, "vos.pyz"), "rb").read()
+made = zipfile.ZipFile(os.path.join(src, "vos.pyz")).read("python").decode()
 open(os.path.join(out, "vos_base.py"), "w").write('''"""vos, the system alone, as text:  python3 vos_base.py 'ls -la | wc -l'      (--help: the rest)
 Packages (NAME.vpk.txt) are put beside this file, into the current folder or into attachments/;
 the next command sees them, whatever the files have been renamed to.  All is unpacked into the
@@ -22,8 +24,12 @@ folder vos_files, here or among the temporary files; the session is ./vos.tar or
 import base64, hashlib, os, runpy, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__))
 D = None
-ID = "%s"
-''' % hashlib.sha256(d).hexdigest() + '''
+ID, MADE = "%s", "%s"
+HERE = "%%d.%%d" %% sys.version_info[:2]
+if sys.implementation.name != "cpython" or HERE != MADE:
+    sys.exit(f"vos: this file is made for CPython {MADE}, here is {sys.implementation.name} {HERE}: "
+             f"github.com/vovach777/vos.py has others")
+''' % (hashlib.sha256(d).hexdigest(), made) + '''
 
 def read(name, mode="r"):
     try:
@@ -53,11 +59,11 @@ def package(path):
     with open(path, "rb") as f:
         head, _, text = f.read().partition(b"\\n")
     try:
-        _, name, want = head.decode().split()
+        name, want = head.decode().split()[1:3]
         d = base64.b85decode(b"".join(text.split()))
         if hashlib.sha256(d).hexdigest() == want:
             return os.path.basename(name), d
-    except ValueError:
+    except (ValueError, IndexError):
         pass
     print(f"vos: {os.path.basename(path)}: damaged or not whole, left out", file=sys.stderr)
     return None
@@ -65,7 +71,7 @@ def package(path):
 
 def found():
     """Every text that begins as a package does; the name of the file means nothing."""
-    out = {}
+    out, strange = {}, {}
     for d in dict.fromkeys(os.path.realpath(p) for p in (here, os.path.join(here, "..", "attachments"),
                                                          ".", "attachments")):
         for n in sorted(os.listdir(d)) if os.path.isdir(d) else ():
@@ -76,9 +82,14 @@ def found():
                         h = f.read(200).split(b"\\n")[0].split()
                 except OSError:
                     continue
-                if len(h) == 3 and h[0] == b"vpk" and h[1].endswith(b".vpk"):
+                if len(h) in (3, 4) and h[0] == b"vpk" and h[1].endswith(b".vpk"):
+                    if h[3:] and h[3].decode() != MADE:
+                        strange[os.path.basename(h[1].decode())] = h[3].decode()
+                        continue
                     s = os.stat(p)
                     out[os.path.basename(h[1].decode())] = p, f"{p} {s.st_size} {s.st_mtime_ns}"
+    for n in strange.keys() - out.keys():
+        print(f"vos: {n}: the package is made for Python {strange[n]}, left out", file=sys.stderr)
     return out
 
 

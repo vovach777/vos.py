@@ -27,7 +27,7 @@
        gcc -w -I$INC -I$INC/internal src/layout.c -o layout && ./layout
 
    В каждой строке написано, где это число живёт и каким его ждёт код.
-2. `lib/py/libpy/stacks.py` в tinycc: строка в `LAYOUT`. Если тройка `datastack_*` вышла за 200–256, расширить `range` в `probe`.
+2. `lib/py/libpy/stacks.py` в tinycc (ветка `vos`): строка в `LAYOUT`. Если тройка `datastack_*` вышла за 200–256, расширить `range` в `probe`.
 3. `python3 -c 'from libpy import stacks; print(stacks.probe())'` должно сказать `None`. `probe` только читает память и при
    неверных числах отвечает, что не сошлось.
 4. `src/vos_kernel.py`, `clone`: `LOCALS` и условие над ним. Проверить, не появились ли на стеке значения нового вида.

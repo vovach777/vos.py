@@ -30,10 +30,11 @@ def _put(path, data, mode=0o100644, at=None):
 
 
 def _package(name, z, prefix=""):
-    """One package: a zip with package.json, code/PROGRAM.xz (bytecode) and files/PATH."""
+    """One package: a zip with package.json, code/PROGRAM.xz (bytecode) and files/PATH.
+    What is made for another Python is not taken, and given back."""
     about = json.loads(z.read(prefix + "package.json"))
     if about["magic"] != MAGIC.hex():
-        raise Error(f"{name}: made for Python {about['python']}, this is {sys.version.split()[0]}")
+        return about
 
     def bring(member):
         return lambda: marshal.loads(lzma.decompress(z.read(member)))
@@ -75,10 +76,15 @@ def boot(folders=None):
             if m.startswith("packages/") and m.endswith("/package.json"):
                 _package(m, z, m[:-12])
         folders = [os.path.dirname(HERE)] if folders is None else folders
+    strange = []
     for f in folders or [HERE]:
         for k in sorted(os.listdir(f)):
             if k.endswith(".vpk"):
-                _package(k, zipfile.ZipFile(os.path.join(f, k)))
+                strange.append(_package(k, zipfile.ZipFile(os.path.join(f, k))))
+    for p in strange:                           # beside one that fits it is no matter
+        if p and p["name"] not in packages:
+            print(f"vos: {p['name']}: the package is made for Python {p['python']}, this is "
+                  f"{sys.version.split()[0]}, left out", file=sys.stderr)
     if "busybox" not in packages:
         raise Error("no package busybox: there is no shell")
     d = K.ROOT.data["proc"].data["self"] = K.Node(0o40755)

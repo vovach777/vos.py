@@ -90,5 +90,14 @@ int main(void) { long s[3] = {0}, i; int c; for (i = 0; (c = getchar()) != EOF; 
   for (int k = 0; k < 3; k++) printf("insert into t values('%c', %ld);\n", "rgb"[k], s[k] / (i / 3)); return 0; }
 X
 tcc avg.c -o avg && sqlite3 p.db 'create table t(c, v)' && ffmpeg -v error -i x.jpg -f rawvideo -pix_fmt rgb24 - | ./avg | sqlite3 p.db; sqlite3 p.db 'select * from t'"""), (0, "r|111\ng|117\nb|127\n"))
+m = D + "/mixed"; os.mkdir(m); shutil.copy(D + "/vos.pyz", m)     # a package for another Python beside
+import json, zipfile
+with zipfile.ZipFile(D + "/sqlite3.vpk") as a, zipfile.ZipFile(m + "/sqlite3-other.vpk", "w") as b:
+    for n in a.namelist():
+        d = a.read(n)
+        b.writestr(n, json.dumps(json.loads(d) | {"magic": "00", "python": "3.99"}) if n == "package.json" else d)
+run = lambda: subprocess.run([sys.executable, "vos.pyz", "-n", "sqlite3 :memory: 'select 1'"], cwd=m, capture_output=True, text=True)
+p = run(); ok("a package for another Python", (p.returncode, "3.99, this is" in p.stderr), (127, True))
+shutil.copy(D + "/sqlite3.vpk", m); p = run(); ok("beside the right one", (p.returncode, p.stdout, p.stderr), (0, "1\n", ""))
 print("PASS" if not bad else f"FAILED {bad}", D)
 sys.exit(bool(bad))

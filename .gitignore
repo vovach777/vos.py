@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 vos.tar
 vos_files/
+dist/

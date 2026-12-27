@@ -5,7 +5,8 @@
 Скрипт сам скачает tinycc и исходники с сайтов авторов (с проверкой sha256), наложит правки, соберёт программы и положит в
 `ПАПКА/dist` готовые `vos.pyz`, пакеты и их тексты. На двух ядрах это 7–8 минут, почти всё ffmpeg и sqlite.
 
-Нужны: Linux, `git curl tar xz bzip2 unzip patch make gcc`, `python3` версии 3.13.
+Нужны: Linux, `git curl tar xz bzip2 unzip patch make gcc`, `python3` версии 3.13 или 3.14.
+Пакеты получаются для той версии, которая собирала.
 
 По частям: `programs/build.sh ПАПКА sqlite3 vos`, имена `busybox sqlite3 ffmpeg tinycc vos`. Повторный запуск ничего не
 удаляет: старая папка программы получает имя `*.old.ВРЕМЯ`.
