@@ -21,7 +21,7 @@ fetch() {   # url sha256: into WORK/src
     echo "$2  $f" | sha256sum -c --quiet || { echo "$f: not the file it should be"; exit 1; }
 }
 fresh() { [ ! -d "$1" ] || mv "$1" "$1.old.$(date +%s)"; mkdir -p "$1"; }      # nothing is deleted
-materialize() { PYTHONPATH="$PY_TCC/lib/py" python3 "$PY_TCC/tools/pymat.py" "$1" -o "$2"; }
+materialize() { PYTHONHASHSEED=0 PYTHONPATH="$PY_TCC/lib/py" python3 "$PY_TCC/tools/pymat.py" "$1" -o "$2"; }
 
 if [ -z "${PY_TCC:-}" ]; then
     PY_TCC=$WORK/tinycc
