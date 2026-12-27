@@ -1,5 +1,5 @@
 """An operating system inside one Python: a shell, files, pipes, programs in C made into Python.
-Nothing of the host is started.  CPython 3.13, the standard library only.
+Nothing of the host is started.  CPython and its standard library only.
 
     python3 vos.pyz 'ls -la | wc -l'            a command; files stay in ./vos.tar
     python3 vos.pyz -s work.tar 'make'          another session
@@ -14,8 +14,12 @@ import argparse, os, sys
 
 
 def main():
-    if sys.implementation.name != "cpython" or sys.version_info[:2] != (3, 13):
-        print(f"vos: needs CPython 3.13, this is {sys.implementation.name} {sys.version.split()[0]}", file=sys.stderr)
+    import importlib.util, zipfile
+    with zipfile.ZipFile(os.path.dirname(os.path.abspath(__file__))) as z:
+        magic, made = z.read("magic"), z.read("python").decode()
+    if sys.implementation.name != "cpython" or magic != importlib.util.MAGIC_NUMBER:
+        print(f"vos: this vos.pyz is made for CPython {made}, here is {sys.implementation.name} "
+              f"{sys.version.split()[0]}: programs/PYTHON.md tells how to make another", file=sys.stderr)
         return 125
     a = argparse.ArgumentParser(prog="vos.pyz", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("command", nargs="?")

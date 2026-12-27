@@ -976,6 +976,11 @@ _inc.argtypes = [ctypes.c_size_t]
 _obj = lambda a: ctypes.cast(a, ctypes.py_object).value
 
 
+# 3.13: a count of what is on the stack, plain addresses; 3.14: the address of its top, and references
+# with a mark in the low bits: an address with a mark is borrowed, and nobody counts it.
+LOCALS = 9 if sys.version_info < (3, 14) else 10
+
+
 def clone(t):
     child = S.Stack()
     if not S._free:
@@ -987,23 +992,33 @@ def clone(t):
     f = t.frame
     while t.chunk < f < t.top:
         g, a = f + move >> 3, f >> 3
-        code = _obj(Q[a])
-        _inc(Q[a]); _inc(Q[a + 2])
+        code = _obj(Q[a] & ~3)
+        for k in 0, 2:
+            if not Q[a + k] & 3:
+                _inc(Q[a + k])
         if Q[a + 5]:
             _inc(Q[a + 5])
         Q[g + 6] = 0
         fixed = len(code.co_varnames) + len(set(code.co_cellvars) - set(code.co_varnames)) + len(code.co_freevars)
-        for k in range(I[f + 64 >> 2]):
-            v = Q[a + 9 + k]
-            if v:
+        if LOCALS == 9:
+            size = I[f + 64 >> 2]
+        else:
+            size = (Q[a + 8] >> 3) - a - LOCALS
+            Q[g + 8] = Q[a + 8] + move
+        for k in range(size):
+            v = Q[a + LOCALS + k]
+            mark, v = v & 3, v & ~3
+            if v and mark != 3:
                 if v == id(t):                  # in switch and in _run: who this stack is
-                    v = id(child)
+                    v, mark = id(child), 0
                 elif k >= fixed:
                     o = _obj(v)
                     if hasattr(o, "__next__") and type(o) is not types.GeneratorType:
                         o = copy.copy(o); v = id(o)
-                _inc(v)
-                Q[g + 9 + k] = v
+                    mark = 0 if v != Q[a + LOCALS + k] & ~3 else mark
+                if not mark:
+                    _inc(v)
+                Q[g + LOCALS + k] = v | mark
         p = Q[a + 1]
         if t.chunk < p < t.top:
             Q[g + 1] = p + move

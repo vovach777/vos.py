@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TREE, OUT = sys.argv[1:3]
 SRC = dict(a.split("=", 1) for a in sys.argv[3:])
 MAGIC = importlib.util.MAGIC_NUMBER
+PYTHON = "%d.%d" % sys.version_info[:2]
 WHAT = {"busybox": ("1.36.1", "sh and a hundred and fifty commands"), "sqlite3": ("3.52.0", "the database and its shell"),
         "ffmpeg": ("mini", "mkv mp3 h264 mjpeg bmp ppm rawvideo image2; scale crop format"),
         "tinycc": ("0.9.28rc", "the C compiler tcc (cc) with its headers and library")}
@@ -28,7 +29,7 @@ def code(text, name):
 
 def package(z, name, prog, files={}, links={}, prefix=""):
     v, about = WHAT[name]
-    z.writestr(prefix + "package.json", json.dumps(dict(name=name, version=v, about=about, magic=MAGIC.hex(), python="3.13", links=links)))
+    z.writestr(prefix + "package.json", json.dumps(dict(name=name, version=v, about=about, magic=MAGIC.hex(), python=PYTHON, links=links)))
     z.writestr(f"{prefix}code/{prog}.xz", code(SRC[prog], prog))
     for p, d in files.items():
         z.writestr(f"{prefix}files{p}", d, zipfile.ZIP_DEFLATED)
@@ -48,7 +49,7 @@ def main():
         with zipfile.ZipFile(o, "w") as z:
             put = lambda n, d: z.writestr(n, d, zipfile.ZIP_DEFLATED)
             put("__main__.py", open(HERE + "/__main__.py").read())      # a text: it can say what is wrong
-            put("magic", MAGIC); put("version", h.digest())
+            put("magic", MAGIC); put("python", PYTHON); put("version", h.digest())
             for f in [HERE + "/vos.py", HERE + "/vos_kernel.py"] + names:
                 n = os.path.basename(f); put(n + "c", pyc(f, n))
             for f in libs:
