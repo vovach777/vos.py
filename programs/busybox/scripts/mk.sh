@@ -1,2 +1,0 @@
-cd /tmp/bb/src; PYAR=$(ls /tmp/ff/pyar3 2>/dev/null); make -k -j2 CC=/tmp/bb/cc.sh AR=${PYAR:-ar} HOSTCC=gcc SKIP_STRIP=y busybox_unstripped > /tmp/bb/mk.log 2>&1
-echo "objects $(find . -name '*.o' ! -name 'built-in.o' ! -path './scripts/*' ! -path './applets/usage*' | wc -l)"; grep -E "error:" /tmp/bb/mk.log | sed -E 's/^[^:]*:[0-9]+: //; s/In file included.*//' | sort | uniq -c | sort -rn | head -${1:-30} | cut -c1-170

@@ -21,7 +21,7 @@
 | `dist/ffmpeg.vpk` | ffmpeg 4.4.5, урезанный: mkv mp3 h264 mjpeg bmp ppm rawvideo; scale crop format |
 | `dist/text/` | то же самое текстом, для мест, куда бинарные файлы не пускают |
 | `src/` | исходники ОС, сборщик, тесты |
-| `programs/` | из чего и как собраны программы пакетов |
+| `programs/` | рецепты: как собрать всё с нуля |
 
 Пакет `*.vpk` ставится так: положить рядом с `vos.pyz`. Убрать: удалить файл. Программа читается при первом запуске.
 База и `tinycc.vpk` должны быть из одной версии: у них общая библиотека C.
@@ -61,10 +61,11 @@ tinycc с генератором кода для Python (`vovach777/tinycc`, в�
 
 ## Проверка и сборка
 
-    python3 src/test.py dist
-    python3 src/build.py TINYCC КУДА busybox=bb.py sqlite3=shell.py ffmpeg=ff.py tcc=tcc.py libpy.a=py-libpy.a
-    python3 src/mktext.py dist dist/text
+    python3 src/test.py dist            проверить готовое
+    programs/build.sh ПАПКА             собрать всё с нуля из исходников авторов
 
-`TINYCC`: `vovach777/tinycc`, ветка `vos`. Тексты программ (`bb.py` и другие) делает `tools/pymat.py`, см. `programs/`.
+Рецепты и подробности: [programs/README.md](programs/README.md). Компилятор и библиотека C живут в
+[vovach777/tinycc](https://github.com/vovach777/tinycc/tree/vos), ветка `vos`: `py-tcc`, `tools/pymat.py`, `lib/py` (LibPy),
+описание в `docs/PYGEN.md`.
 
 Чужие программы внутри пакетов живут под своими лицензиями: [THIRD_PARTY.md](THIRD_PARTY.md).

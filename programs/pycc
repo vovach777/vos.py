@@ -1,0 +1,3 @@
+#!/bin/sh
+# The compiler from C into the code of pygen, with the C library LibPy.  PY_TCC: the folder of tinycc.
+exec "$PY_TCC/py-tcc" -w -nostdlib -nostdinc "$@" -I"$PY_TCC/lib/py/libpy/include" -I"$PY_TCC/include"

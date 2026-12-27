@@ -1,0 +1,10 @@
+#!/bin/bash
+# pycc as the compiler and the linker of ffmpeg's ./configure and make: LibPy has all the libraries
+a=(); link=1
+for x in "$@"; do case $x in
+    -c|-E|-S) link=0; a+=("$x");;
+    -lm|-lpthread|-ldl|-O*|-g|-march*|-std=*|-pipe) ;;
+    *) a+=("$x");;
+esac; done
+[ $link = 1 ] && a+=("$LIBPY_A")
+exec "$PYCC" "-D_Pragma(x)=" "-Dav_always_inline=__attribute__((always_inline)) inline" "${a[@]}"

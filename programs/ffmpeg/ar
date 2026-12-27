@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$PY_TCC/py-tcc" -ar "$@"
