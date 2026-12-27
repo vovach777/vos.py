@@ -1,0 +1,4 @@
+*.vpk binary
+*.pyz binary
+dist/text/* -text linguist-generated
+*.diff -text

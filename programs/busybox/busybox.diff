@@ -1,0 +1,511 @@
+--- ref/shell/ash.c	2026-12-26 16:54:49.459958489 +0300
++++ src/shell/ash.c	2026-12-26 21:52:01.283443542 +0300
+@@ -1013,7 +1013,8 @@
+  * NODE_EOF is returned by parsecmd when it encounters an end of file.
+  * It must be distinct from NULL.
+  */
+-#define NODE_EOF ((union node *) -1L)
++static long long node_eof[2];
++#define NODE_EOF ((union node *) node_eof)
+ 
+ struct nodelist {
+ 	struct nodelist *next;
+@@ -4743,39 +4744,29 @@
+ static struct job *
+ growjobtab(void)
+ {
+-	size_t len;
+-	ptrdiff_t offset;
++	unsigned n = njobs, i;
+ 	struct job *jp, *jq;
+ 
+-	len = njobs * sizeof(*jp);
+ 	jq = jobtab;
+-	jp = ckrealloc(jq, len + 4 * sizeof(*jp));
++	jp = ckrealloc(jq, (n + 4) * sizeof(*jp));
+ 
+-	offset = (char *)jp - (char *)jq;
+-	if (offset) {
++	if (jp != jq) {
+ 		/* Relocate pointers */
+-		size_t l = len;
+-
+-		jq = (struct job *)((char *)jq + l);
+-		while (l) {
+-			l -= sizeof(*jp);
+-			jq--;
+-#define joff(p) ((struct job *)((char *)(p) + l))
+-#define jmove(p) (p) = (void *)((char *)(p) + offset)
+-			if (joff(jp)->ps == &jq->ps0)
+-				jmove(joff(jp)->ps);
+-			if (joff(jp)->prev_job)
+-				jmove(joff(jp)->prev_job);
++#define jmove(p) (p) = jp + ((p) - jq)
++		for (i = 0; i < n; i++) {
++			if (jp[i].ps == &jq[i].ps0)
++				jp[i].ps = &jp[i].ps0;
++			if (jp[i].prev_job)
++				jmove(jp[i].prev_job);
+ 		}
+ 		if (curjob)
+ 			jmove(curjob);
+-#undef joff
+ #undef jmove
+ 	}
+ 
+ 	njobs += 4;
+ 	jobtab = jp;
+-	jp = (struct job *)((char *)jp + len);
++	jp += n;
+ 	jq = jp + 3;
+ 	do {
+ 		jq->used = 0;
+@@ -5919,7 +5910,7 @@
+ 
+ 	SAVE_INT(saveint);
+ 	/* "echo 9>/dev/null; echo >&9; echo result: $?" - result should be 1, not 2! */
+-	err = setjmp(jmploc.loc); /* was = setjmp(jmploc.loc) * 2; */
++	err = 0; if (setjmp(jmploc.loc)) err = 1; /* was = setjmp(jmploc.loc) * 2; */
+ 	if (!err) {
+ 		exception_handler = &jmploc;
+ 		redirect(redir, flags);
+@@ -9310,6 +9301,7 @@
+ 	struct stackmark smark;
+ 	int status = 0;
+ 
++	getpid(); /* the turn of the others */
+ 	setstackmark(&smark);
+ 
+ 	if (nflag)
+@@ -9426,7 +9418,7 @@
+ 
+ 			in_trap_ERR = 1;
+ 			trap_depth++;
+-			err = setjmp(jmploc.loc);
++			err = 0; if (setjmp(jmploc.loc)) err = 1;
+ 			if (!err) {
+ 				exception_handler = &jmploc;
+ 				savestatus = exitstatus;
+@@ -9920,7 +9912,7 @@
+ 	savefuncline = funcline;
+ 	savefuncname = funcname;
+ 	savehandler = exception_handler;
+-	e = setjmp(jmploc.loc);
++	e = 0; if (setjmp(jmploc.loc)) e = 1;
+ 	if (e) {
+ 		goto funcdone;
+ 	}
+@@ -10631,7 +10623,7 @@
+ 
+ 	savecmdname = commandname;
+ 	savehandler = exception_handler;
+-	i = setjmp(jmploc.loc);
++	i = 0; if (setjmp(jmploc.loc)) i = 1;
+ 	if (i)
+ 		goto cmddone;
+ 	exception_handler = &jmploc;
+@@ -13421,7 +13413,7 @@
+ 	doprompt = 0;
+ 	result = ps;
+ 	savehandler = exception_handler;
+-	err = setjmp(jmploc.loc);
++	err = 0; if (setjmp(jmploc.loc)) err = 1;
+ 	if (err)
+ 		goto out;
+ 
+@@ -13489,7 +13481,7 @@
+ 	 * But if we skip popfile(), we hit EOF in eval's string, and exit.
+ 	 */
+ 	savehandler = exception_handler;
+-	ex = setjmp(jmploc.loc);
++	ex = 0; if (setjmp(jmploc.loc)) ex = 1;
+ 	if (ex)
+ 		goto out;
+ 	exception_handler = &jmploc;
+@@ -14171,10 +14163,10 @@
+ }
+ 
+ static const unsigned char timescmd_str[] ALIGN1 = {
+-	' ',  offsetof(struct tms, tms_utime),
+-	'\n', offsetof(struct tms, tms_stime),
+-	' ',  offsetof(struct tms, tms_cutime),
+-	'\n', offsetof(struct tms, tms_cstime),
++	' ',  offsetof(struct tms, tms_utime) / sizeof(clock_t),
++	'\n', offsetof(struct tms, tms_stime) / sizeof(clock_t),
++	' ',  offsetof(struct tms, tms_cutime) / sizeof(clock_t),
++	'\n', offsetof(struct tms, tms_cstime) / sizeof(clock_t),
+ 	0
+ };
+ static int FAST_FUNC
+@@ -14191,7 +14183,7 @@
+ 	do {
+ 		unsigned sec, frac;
+ 		unsigned long t;
+-		t = *(clock_t *)(((char *) &buf) + p[1]);
++		t = ((clock_t *) &buf)[p[1]];
+ 		sec = t / clk_tck;
+ 		frac = t % clk_tck;
+ 		out1fmt("%um%u.%03us%c",
+--- ref/coreutils/test.c	2026-12-26 16:54:49.446186414 +0300
++++ src/coreutils/test.c	2026-12-26 16:59:29.396034208 +0300
+@@ -929,7 +929,7 @@
+ 	bash_test2 = bt2;
+ #endif
+ 
+-	res = setjmp(leaving);
++	res = 0; if (setjmp(leaving)) res = 2;
+ 	if (res)
+ 		goto ret;
+ 
+--- ref/coreutils/stat.c	2026-12-26 16:54:49.446050670 +0300
++++ src/coreutils/stat.c	2026-12-26 16:58:30.601631914 +0300
+@@ -380,19 +380,19 @@
+ 		strcat(pformat, "lu");
+ 		printf(pformat, (unsigned long) statbuf->st_blksize);
+ 	} else if (m == 'x') {
+-		printfs(pformat, human_time(&statbuf->st_atim));
++		printfs(pformat, human_time(&(struct timespec){statbuf->st_atime, 0}));
+ 	} else if (m == 'X') {
+ 		strcat(pformat, TYPE_SIGNED(time_t) ? "ld" : "lu");
+ 		/* note: (unsigned long) would be wrong:
+ 		 * imagine (unsigned long64)int32 */
+ 		printf(pformat, (long) statbuf->st_atime);
+ 	} else if (m == 'y') {
+-		printfs(pformat, human_time(&statbuf->st_mtim));
++		printfs(pformat, human_time(&(struct timespec){statbuf->st_mtime, 0}));
+ 	} else if (m == 'Y') {
+ 		strcat(pformat, TYPE_SIGNED(time_t) ? "ld" : "lu");
+ 		printf(pformat, (long) statbuf->st_mtime);
+ 	} else if (m == 'z') {
+-		printfs(pformat, human_time(&statbuf->st_ctim));
++		printfs(pformat, human_time(&(struct timespec){statbuf->st_ctime, 0}));
+ 	} else if (m == 'Z') {
+ 		strcat(pformat, TYPE_SIGNED(time_t) ? "ld" : "lu");
+ 		printf(pformat, (long) statbuf->st_ctime);
+@@ -747,9 +747,9 @@
+ 		if (option_mask32 & OPT_SELINUX)
+ 			printf("   S_Context: %s\n", scontext);
+ # endif
+-		printf("Access: %s\n", human_time(&statbuf.st_atim));
+-		printf("Modify: %s\n", human_time(&statbuf.st_mtim));
+-		printf("Change: %s\n", human_time(&statbuf.st_ctim));
++		printf("Access: %s\n", human_time(&(struct timespec){statbuf.st_atime, 0}));
++		printf("Modify: %s\n", human_time(&(struct timespec){statbuf.st_mtime, 0}));
++		printf("Change: %s\n", human_time(&(struct timespec){statbuf.st_ctime, 0}));
+ 	}
+ #endif  /* FEATURE_STAT_FORMAT */
+ 	return 1;
+--- ref/coreutils/dd.c	2026-12-26 16:54:49.445454537 +0300
++++ src/coreutils/dd.c	2026-12-26 21:52:14.479971532 +0300
+@@ -596,7 +596,7 @@
+ 			n = 0;
+ 		}
+ 		if (G.flags & FLAG_SWAB) {
+-			uint16_t *p16;
++			char *p;
+ 			ssize_t n2;
+ 
+ 			/* Our code allows only last read to be odd-sized */
+@@ -609,11 +609,13 @@
+ 			 *  echo -n "qwe" | dd conv=swab
+ 			 * prints "wqe".
+ 			 */
+-			p16 = (void*) ibuf;
++			p = ibuf;
+ 			n2 = (n >> 1);
+ 			while (--n2 >= 0) {
+-				*p16 = bswap_16(*p16);
+-				p16++;
++				char c = p[0];
++				p[0] = p[1];
++				p[1] = c;
++				p += 2;
+ 			}
+ 		}
+ 		count -= (G.flags & FLAG_COUNT_BYTES) ? n : 1;
+--- ref/coreutils/sort.c	2026-12-26 16:54:49.446009885 +0300
++++ src/coreutils/sort.c	2026-12-26 21:52:01.281584147 +0300
+@@ -396,19 +396,16 @@
+ 			/* "Stable sort": later line is "greater than",
+ 			 * IOW: do not allow qsort() to swap equal lines.
+ 			 */
+-			uint32_t *p32;
+ 			uint32_t x32, y32;
+ 			char *line;
+ 			unsigned len;
+ 
+ 			line = *(char**)xarg;
+ 			len = (strlen(line) + 4) & (~3u);
+-			p32 = (void*)(line + len);
+-			x32 = *p32;
++			memcpy(&x32, line + len, sizeof(x32));
+ 			line = *(char**)yarg;
+ 			len = (strlen(line) + 4) & (~3u);
+-			p32 = (void*)(line + len);
+-			y32 = *p32;
++			memcpy(&y32, line + len, sizeof(y32));
+ 
+ 			/* If x > y, 1, else -1 */
+ 			retval = (x32 > y32) * 2 - 1;
+@@ -632,15 +629,14 @@
+ 	/* For stable sort, store original line position beyond terminating NUL */
+ 	if (option_mask32 & FLAG_s) {
+ 		for (i = 0; i < linecount; i++) {
+-			uint32_t *p32;
++			uint32_t i32 = i;
+ 			char *line;
+ 			unsigned len;
+ 
+ 			line = lines[i];
+ 			len = (strlen(line) + 4) & (~3u);
+ 			lines[i] = line = xrealloc(line, len + 4);
+-			p32 = (void*)(line + len);
+-			*p32 = i;
++			memcpy(line + len, &i32, sizeof(i32));
+ 		}
+ 		/*option_mask32 |= FLAG_no_tie_break;*/
+ 		/* ^^^redundant: if FLAG_s, compare_keys() does no tie break */
+--- ref/libbb/hash_md5_sha.c	2026-12-26 16:54:49.450896447 +0300
++++ src/libbb/hash_md5_sha.c	2026-12-26 21:52:01.284542115 +0300
+@@ -80,7 +80,7 @@
+ 			if (swap_needed)
+ 				t = bb_bswap_64(t);
+ 			/* wbuffer is suitably aligned for this */
+-			*(bb__aliased_uint64_t *) (&ctx->wbuffer[64 - 8]) = t;
++			ctx->wbuffer64[7] = t;
+ 		}
+ 		ctx->process_block(ctx);
+ 		if (remaining >= 8)
+@@ -166,7 +166,7 @@
+ 		0, 7, 14, 5, 12, 3, 10, 1, 8, 15, 6, 13, 4, 11, 2, 9  /* 4 */
+ 	};
+ #endif
+-	uint32_t *words = (void*) ctx->wbuffer;
++	uint32_t *words = ctx->wbuffer32;
+ 	uint32_t A = ctx->hash[0];
+ 	uint32_t B = ctx->hash[1];
+ 	uint32_t C = ctx->hash[2];
+@@ -767,7 +767,7 @@
+ 	do { \
+ 		uint32_t work = EXPR(B, C, D); \
+ 		if (n <= 15) \
+-			work += W[n & 15] = SWAP_BE32(((uint32_t*)ctx->wbuffer)[n]); \
++			work += W[n & 15] = SWAP_BE32(ctx->wbuffer32[n]); \
+ 		if (n >= 16) \
+ 			work += W[n & 15] = rotl32(W[(n+13) & 15] ^ W[(n+8) & 15] ^ W[(n+2) & 15] ^ W[n & 15], 1); \
+ 		DO_NOT_TRY_PROPAGATING(W[n & 15]); \
+@@ -826,7 +826,7 @@
+ 	n = 0;
+ 	do {
+ 		uint32_t work = ((c ^ d) & b) ^ d;
+-		W[n] = W[n+16] = SWAP_BE32(((uint32_t*)ctx->wbuffer)[n]);
++		W[n] = W[n+16] = SWAP_BE32(ctx->wbuffer32[n]);
+ 		work += W[n];
+ 		work += e + rotl32(a, 5) + rconsts[0];
+ 		/* Rotate by one for next time */
+@@ -919,7 +919,7 @@
+ 	 * register (making code 6 bytes smaller, not just faster).
+ 	 */
+ 	for (i = 0; i < 16; i++)
+-		W[i] = W[i+16] = SWAP_BE32(((uint32_t*)ctx->wbuffer)[i]);
++		W[i] = W[i+16] = SWAP_BE32(ctx->wbuffer32[i]);
+ 
+ 	a = ctx->hash[0];
+ 	b = ctx->hash[1];
+@@ -1038,7 +1038,7 @@
+ {
+ 	unsigned t;
+ 	uint32_t W[64], a, b, c, d, e, f, g, h;
+-	const uint32_t *words = (uint32_t*) ctx->wbuffer;
++	const uint32_t *words = ctx->wbuffer32;
+ 
+ 	/* Operators defined in FIPS 180-2:4.1.2.  */
+ #define Ch(x, y, z) ((x & y) ^ (~x & z))
+@@ -1115,7 +1115,7 @@
+ 	uint64_t f = ctx->hash[5];
+ 	uint64_t g = ctx->hash[6];
+ 	uint64_t h = ctx->hash[7];
+-	const uint64_t *words = (uint64_t*) ctx->wbuffer;
++	const uint64_t *words = ctx->wbuffer64;
+ 
+ 	/* Operators defined in FIPS 180-2:4.1.2.  */
+ #define Ch(x, y, z) ((x & y) ^ (~x & z))
+@@ -1324,10 +1324,10 @@
+ 			uint64_t t;
+ 			t = ctx->total64[0] << 3;
+ 			t = SWAP_BE64(t);
+-			*(bb__aliased_uint64_t *) (&ctx->wbuffer[128 - 8]) = t;
++			ctx->wbuffer64[15] = t;
+ 			t = (ctx->total64[1] << 3) | (ctx->total64[0] >> 61);
+ 			t = SWAP_BE64(t);
+-			*(bb__aliased_uint64_t *) (&ctx->wbuffer[128 - 16]) = t;
++			ctx->wbuffer64[14] = t;
+ 		}
+ 		sha512_process_block128(ctx);
+ 		if (remaining >= 16)
+--- ref/libbb/vfork_daemon_rexec.c	2026-12-26 16:54:49.452239534 +0300
++++ src/libbb/vfork_daemon_rexec.c	2026-12-26 16:59:29.396404098 +0300
+@@ -56,6 +56,7 @@
+  */
+ #if NOFORK_SUPPORT
+ static jmp_buf die_jmp;
++static int die_rc;
+ static void jump(void)
+ {
+ 	/* Special case. We arrive here if NOFORK applet
+@@ -69,7 +70,7 @@
+ 	 * This works because exitcodes are bytes,
+ 	 * run_nofork_applet() ensures that by "& 0xff"
+ 	 */
+-	longjmp(die_jmp, xfunc_error_retval | 0x100);
++	die_rc = xfunc_error_retval | 0x100; longjmp(die_jmp, 1);
+ }
+ 
+ struct nofork_save_area {
+@@ -118,7 +119,7 @@
+ 
+ 	/* If xfunc "dies" in NOFORK applet, die_func longjmp's here instead */
+ 	die_func = jump;
+-	rc = setjmp(die_jmp);
++	rc = 0; if (setjmp(die_jmp)) rc = die_rc;
+ 	if (!rc) {
+ 		/* Some callers (xargs)
+ 		 * need argv untouched because they free argv[i]! */
+--- ref/archival/libarchive/decompress_gunzip.c	2026-12-26 16:54:49.444143463 +0300
++++ src/archival/libarchive/decompress_gunzip.c	2026-12-26 17:29:29.381436880 +0300
+@@ -220,8 +220,9 @@
+  * each table.
+  * t: table to free
+  */
+-#define BAD_HUFT(p) ((uintptr_t)(p) & 1)
+-#define ERR_RET     ((huft_t*)(uintptr_t)1)
++static int huft_is_bad;
++#define BAD_HUFT(p) huft_is_bad
++#define ERR_RET (huft_is_bad = 1, (huft_t*)0)
+ static void huft_free(huft_t *p)
+ {
+ 	huft_t *q;
+@@ -231,7 +232,6 @@
+ 	 * into a segmentation fault or an invalid pointer to free(p)
+ 	 */
+ 	//if (BAD_HUFT(p)) // commented out, since bit clearing has effect only if condition is true
+-		p = (huft_t*)((uintptr_t)p & ~(uintptr_t)ERR_RET);
+ 
+ 	/* Go through linked list, freeing from the malloced (t[-1]) address. */
+ 	while (p) {
+@@ -391,7 +391,7 @@
+ 	} while (++i < n);
+ 
+ 	/* Generate the Huffman codes and for each, make the table entries */
+-	result = ERR_RET;
++	result = NULL; huft_is_bad = 0;
+ 	t = &result;
+ 	x[0] = i = 0;   /* first Huffman code is zero */
+ 	p = v;          /* grab values in bit order */
+@@ -486,8 +486,9 @@
+ 
+ 	if (y != 0 && g != 1) /* we were given an incomplete table */
+ 		/* return "result" ORed with 1 */
+-		return (void*)((uintptr_t)result | 1);
++		huft_is_bad = 1;
+ 
++	if (!result) huft_is_bad = 1;
+ 	return result;
+ }
+ 
+--- ref/archival/libarchive/decompress_bunzip2.c	2026-12-26 16:54:49.444124925 +0300
++++ src/archival/libarchive/decompress_bunzip2.c	2026-12-26 21:52:01.280835948 +0300
+@@ -39,6 +39,8 @@
+ 	Manuel
+  */
+ #include "libbb.h"
++static int bz_rc;
++
+ #include "bb_archive.h"
+ 
+ #if 0
+@@ -127,7 +129,7 @@
+ 			/* if "no input fd" case: in_fd == -1, read fails, we jump */
+ 			bd->inbufCount = read(bd->in_fd, bd->inbuf, IOBUF_SIZE);
+ 			if (bd->inbufCount <= 0)
+-				longjmp(*bd->jmpbuf, RETVAL_UNEXPECTED_INPUT_EOF);
++				do { bz_rc = RETVAL_UNEXPECTED_INPUT_EOF; longjmp(*bd->jmpbuf, 1); } while (0);
+ 			bd->inbufPos = 0;
+ 		}
+ 
+@@ -170,7 +172,7 @@
+ /* In bbox, we are ok with aborting through setjmp which is set up in start_bunzip */
+ #if 0
+ 	/* Reset longjmp I/O error handling */
+-	i = setjmp(bd->jmpbuf);
++	i = 0; if (setjmp(bd->jmpbuf)) i = bz_rc;
+ 	if (i) return i;
+ #endif
+ 
+@@ -785,7 +787,7 @@
+ 		jmp_buf jmpbuf;
+ 
+ 		/* Setup for I/O error handling via longjmp */
+-		i = setjmp(jmpbuf);
++		i = 0; if (setjmp(jmpbuf)) i = bz_rc;
+ 		if (i == 0)
+ 			i = start_bunzip(&jmpbuf, &bd, xstate->src_fd, outbuf + 2, len);
+ 
+@@ -834,7 +836,7 @@
+ 				break;
+ 			len = 2;
+ 		}
+-		if (*(uint16_t*)outbuf != BZIP2_MAGIC) /* "BZ"? */
++		if (outbuf[0] != 'B' || outbuf[1] != 'Z')
+ 			break;
+ 		dealloc_bunzip(bd);
+ 		len -= 2;
+@@ -856,7 +858,7 @@
+ 	jmp_buf jmpbuf;
+ 
+ 	/* Setup for I/O error handling via longjmp */
+-	i = setjmp(jmpbuf);
++	i = 0; if (setjmp(jmpbuf)) i = bz_rc;
+ 	if (i == 0) {
+ 		i = start_bunzip(&jmpbuf,
+ 			&bd,
+--- ref/include/platform.h	2026-12-26 16:54:49.449560360 +0300
++++ src/include/platform.h	2026-12-26 17:27:45.507348912 +0300
+@@ -26,7 +26,7 @@
+ 
+ #if !__GNUC_PREREQ(2,7)
+ # ifndef __attribute__
+-#  define __attribute__(x)
++/* #  define __attribute__(x) */
+ # endif
+ #endif
+ 
+--- ref/include/libbb.h	2026-12-26 16:54:49.449518860 +0300
++++ src/include/libbb.h	2026-12-26 21:52:01.284066489 +0300
+@@ -2145,7 +2145,7 @@
+ void read_base64(FILE *src_stream, FILE *dst_stream, int flags) FAST_FUNC;
+ 
+ typedef struct md5_ctx_t {
+-	uint8_t wbuffer[64]; /* always correctly aligned for uint64_t */
++	union { uint8_t wbuffer[64]; uint32_t wbuffer32[16]; uint64_t wbuffer64[8]; };
+ 	void (*process_block)(struct md5_ctx_t*) FAST_FUNC;
+ 	uint64_t total64;    /* must be directly before hash[] */
+ 	uint32_t hash[8];    /* 4 elements for md5, 5 for sha1, 8 for sha256 */
+@@ -2155,7 +2155,7 @@
+ typedef struct sha512_ctx_t {
+ 	uint64_t total64[2];  /* must be directly before hash[] */
+ 	uint64_t hash[8];
+-	uint8_t wbuffer[128]; /* always correctly aligned for uint64_t */
++	union { uint8_t wbuffer[128]; uint64_t wbuffer64[16]; };
+ } sha512_ctx_t;
+ typedef struct sha3_ctx_t {
+ 	uint64_t state[25];
+@@ -2296,7 +2296,7 @@
+  * If you want to assign a value, use SET_PTR_TO_GLOBALS(x) */
+ extern struct globals *BB_GLOBAL_CONST ptr_to_globals;
+ 
+-#define barrier() asm volatile ("":::"memory")
++#define barrier() ((void)0)
+ 
+ #if defined(__clang_major__) && __clang_major__ >= 9
+ /* Clang/llvm drops assignment to "constant" storage. Silently.

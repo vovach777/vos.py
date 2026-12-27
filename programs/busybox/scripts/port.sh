@@ -1,0 +1,3 @@
+cd /tmp/bb; rm -f obj/zz_fnmatch.o; for f in port/*.c $(ls musl/src/regex/*.c | grep -v fnmatch); do BBW=-Wall ./cc.sh -Dhidden= -Imusl/src/regex -D_GNU_SOURCE -c $f -o obj/zz_$(basename $f .c).o 2>&1 | grep -E "error|implicit"; done
+f=./libbb/appletlib.c; cd src; ../cc.sh -Iinclude -Ilibbb -include include/autoconf.h -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 '-DBB_VER="1.36.1"' '-DKBUILD_BASENAME="appletlib"' '-DKBUILD_MODNAME="appletlib"' -Dmain=bb_main -c $f -o ../obj/libbb_appletlib.o; cd ..
+D=/home/claude/w/dev; rm -f obj.a; $D/py-tcc -ar rcs obj.a obj/*.o; $D/py-tcc -w -nostdlib obj/libbb_appletlib.o obj/zz_port.o obj.a /tmp/mt/os/libpy.a -o bb.elf 2>&1 | sort | uniq -c | sort -rn | head -60

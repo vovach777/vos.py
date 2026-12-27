@@ -1,0 +1,64 @@
+--- /tmp/ae/regexec_orig.c	2026-12-26 21:52:14.482107741 +0300
++++ musl/src/regex/regexec.c	2026-12-26 21:52:14.493869237 +0300
+@@ -184,7 +184,7 @@
+   int reg_newline = tnfa->cflags & REG_NEWLINE;
+   reg_errcode_t ret;
+ 
+-  char *buf;
++  long *buf;
+   tre_tnfa_transition_t *trans_i;
+   tre_tnfa_reach_t *reach, *reach_next, *reach_i, *reach_next_i;
+   tre_reach_pos_t *reach_pos;
+@@ -210,7 +210,7 @@
+      everything in a single large block with calloc(). */
+   {
+     size_t tbytes, rbytes, pbytes, xbytes, total_bytes;
+-    char *tmp_buf;
++    long *tmp_buf;
+ 
+     /* Ensure that tbytes and xbytes*num_states cannot overflow, and that
+      * they don't contribute more than 1/8 of SIZE_MAX to total_bytes. */
+@@ -225,33 +225,29 @@
+     if (tnfa->num_states > SIZE_MAX/(8 * sizeof(*reach_pos)))
+       return REG_ESPACE;
+ 
+-    /* Compute the length of the block we need. */
+-    tbytes = sizeof(*tmp_tags) * num_tags;
+-    rbytes = sizeof(*reach_next) * (tnfa->num_states + 1);
+-    pbytes = sizeof(*reach_pos) * tnfa->num_states;
+-    xbytes = sizeof(regoff_t) * num_tags;
+-    total_bytes =
+-      (sizeof(long) - 1) * 4 /* for alignment paddings */
+-      + (rbytes + xbytes * tnfa->num_states) * 2 + tbytes + pbytes;
++    /* Compute the length of the block we need, every part in whole longs. */
++#define LONGS(n) (((n) + sizeof(long) - 1) / sizeof(long))
++    tbytes = LONGS(sizeof(*tmp_tags) * num_tags);
++    rbytes = LONGS(sizeof(*reach_next) * (tnfa->num_states + 1));
++    pbytes = LONGS(sizeof(*reach_pos) * tnfa->num_states);
++    xbytes = LONGS(sizeof(regoff_t) * num_tags);
++    total_bytes = (rbytes + xbytes * tnfa->num_states) * 2 + tbytes + pbytes;
++#undef LONGS
+ 
+     /* Allocate the memory. */
+-    buf = calloc(total_bytes, 1);
++    buf = calloc(total_bytes, sizeof(long));
+     if (buf == NULL)
+       return REG_ESPACE;
+ 
+-    /* Get the various pointers within tmp_buf (properly aligned). */
++    /* Get the various pointers within tmp_buf (aligned: it counts in longs). */
+     tmp_tags = (void *)buf;
+     tmp_buf = buf + tbytes;
+-    tmp_buf += ALIGN(tmp_buf, long);
+     reach_next = (void *)tmp_buf;
+     tmp_buf += rbytes;
+-    tmp_buf += ALIGN(tmp_buf, long);
+     reach = (void *)tmp_buf;
+     tmp_buf += rbytes;
+-    tmp_buf += ALIGN(tmp_buf, long);
+     reach_pos = (void *)tmp_buf;
+     tmp_buf += pbytes;
+-    tmp_buf += ALIGN(tmp_buf, long);
+     for (i = 0; i < tnfa->num_states; i++)
+       {
+ 	reach[i].tags = (void *)tmp_buf;
