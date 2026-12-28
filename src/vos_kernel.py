@@ -1117,6 +1117,8 @@ def answer(p):
 def run(path, argv, env=None, stdin=b"", cwd="/", merge=False):
     """The program at path as process 1; (status, stdout, stderr).  `last` is its process."""
     global last
+    if why := S.probe():                        # the thread that calls is not always the one that loaded us
+        raise RuntimeError(f"vos: {why}")
     S.begin()
     p = Proc(next(_pids), None)
     p.cwd = cwd

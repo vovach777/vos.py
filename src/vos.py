@@ -1,8 +1,10 @@
 """Commands for the virtual system one after another: the files stay, and so do the directory and
 what has been compiled.  A session can live in a file, an ordinary tar with the files changed
 since the start; what comes with the system and the packages is not in it."""
-import importlib.util, io, json, lzma, marshal, os, posixpath, stat, sys, tarfile, time, zipfile
+import importlib.util, io, json, lzma, marshal, os, posixpath, stat, sys, tarfile, threading, time, zipfile
 import vos_kernel as K
+
+_one = threading.RLock()                        # one system, one command at a time
 
 HERE = os.path.dirname(os.path.abspath(__file__))       # vos.pyz, or the folder of the sources
 MAGIC = importlib.util.MAGIC_NUMBER
@@ -118,7 +120,11 @@ class Session:
             self._load()
 
     def run(self, command, stdin=b""):
-        """The command for sh.  Afterwards the session is written to its file."""
+        """The command for sh.  Afterwards the session is written to its file.  Another thread waits."""
+        with _one:
+            return self._run(command, stdin)
+
+    def _run(self, command, stdin):
         t = time.perf_counter()
         if isinstance(stdin, str):
             stdin = stdin.encode()
