@@ -98,6 +98,19 @@ except vos.Error as e: print('told')
 """
 p = subprocess.run([sys.executable, "-c", P], cwd=D, capture_output=True, text=True)
 ok("from Python", (p.stdout + p.stderr,), ("0 hi\n \n29\n b'#include' b'abc'\ntold\n",))
+P = """import sys, threading; sys.path.insert(0, 'vos.pyz')
+import vos
+s = vos.Session('th.tar'); s.run('echo 1 > n'); out = []
+def add(k):
+    for i in range(k): out.append(s.run('expr $(cat n) + 1 > m; mv m n').code)
+def go(*k):
+    ts = [threading.Thread(target=add, args=(i,)) for i in k]
+    for t in ts: t.start()
+    for t in ts: t.join()
+go(1); add(1); go(5, 5, 5); add(1); print(sum(out), len(out), s.run('cat n').text)
+"""
+p = subprocess.run([sys.executable, "-c", "import resource as r; r.setrlimit(r.RLIMIT_AS, (4 << 30,) * 2)\n" + P], cwd=D, capture_output=True, text=True, timeout=120)
+ok("from other threads of Python", (p.returncode, p.stdout, p.stderr[-300:]), (0, "0 18 19\n\n", ""))
 if os.path.exists("/tmp/kt/x.jpg"):
     ok("the three together", vos("--put", "/tmp/kt/x.jpg", r"""cat > avg.c <<'X'
 #include <stdio.h>
