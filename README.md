@@ -5,11 +5,11 @@
 
 ## Скачать
 
-**[Готовые файлы: ветка download](https://github.com/vovach777/vos.py/tree/download)**, отдельно для Python 3.13 и 3.14: `python3 -V`.
+**[Готовые файлы: ветка download](https://github.com/vovach777/vos.py/tree/download)**, отдельно для Python 3.12, 3.13 и 3.14: `python3 -V`.
 
 | Файл | Что |
 |---|---|
-| `vos-python3.13.zip`, `vos-python3.14.zip` | всё сразу: `vos.pyz` и пакеты |
+| `vos-python3.12.zip`, `vos-python3.13.zip`, `vos-python3.14.zip` | всё сразу: `vos.pyz` и пакеты |
 | `vos_base-python3.X.py` | одна ОС текстом: оболочка и 150 команд |
 | `tinycc-python3.X.vpk.txt` | пакет: компилятор C (`tcc`, он же `cc`), заголовки и библиотека |
 | `sqlite3-python3.X.vpk.txt` | пакет: sqlite3 3.52.0 |

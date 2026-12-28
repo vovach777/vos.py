@@ -4,7 +4,7 @@
 #   programs/build.sh WORK [busybox] [sqlite3] [ffmpeg] [tinycc] [vos]      nothing named: all of them
 #
 # WORK is a folder for everything: sources, objects, WORK/dist.  Needed: git, curl, tar, xz, bzip2, unzip,
-# patch, make, gcc with the headers of the system, CPython 3.13 or 3.14 as python3:
+# patch, make, gcc with the headers of the system, CPython 3.12, 3.13 or 3.14 as python3:
 # the packages are for the version that builds them.
 # PY_TCC=folder: a tinycc of yours, the branch vos, built (make py-tcc); else it is cloned.
 set -eu
@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1"; WORK=$(cd "$1" && pwd); shift
 [ $# -gt 0 ] || set -- busybox sqlite3 ffmpeg tinycc vos
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 2)}
-python3 -c 'import sys; sys.exit(sys.version_info[:2] not in ((3, 13), (3, 14)))' || { echo "python3 must be CPython 3.13 or 3.14"; exit 1; }
+python3 -c 'import sys; sys.exit(sys.version_info[:2] not in ((3, 12), (3, 13), (3, 14)))' || { echo "python3 must be CPython 3.12, 3.13 or 3.14"; exit 1; }
 
 say() { echo "== $*"; }
 fetch() {   # url sha256: into WORK/src

@@ -14,11 +14,21 @@
 int main(void)
 {
     printf("%s\nstacks.py LAYOUT:", PY_VERSION);
-    T(current_frame); T(py_recursion_remaining); T(py_recursion_limit); T(exc_info);
+#if PY_VERSION_HEX >= 0x030d0000
+    T(current_frame);
+#else
+    T(cframe);
+#endif
+    T(py_recursion_remaining); T(py_recursion_limit); T(exc_info);
     printf("\nstacks.py probe, three in a row from 200 to 256:");
     T(datastack_chunk); T(datastack_top); T(datastack_limit);
     printf("\nstacks.py, vos_kernel.py clone, 0 8 16 40 48:");
-    F(f_executable); F(previous); F(f_funcobj); F(f_locals); F(frame_obj);
+#if PY_VERSION_HEX >= 0x030d0000
+    F(f_executable);
+#else
+    F(f_code);
+#endif
+    F(previous); F(f_funcobj); F(f_locals); F(frame_obj);
     printf("\nvos_kernel.py LOCALS * 8:"); F(localsplus);
 #if PY_VERSION_HEX >= 0x030e0000
     printf("\nvos_kernel.py clone, the top of the stack 64:"); F(stackpointer);

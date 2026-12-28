@@ -976,7 +976,7 @@ _inc.argtypes = [ctypes.c_size_t]
 _obj = lambda a: ctypes.cast(a, ctypes.py_object).value
 
 
-# 3.13: a count of what is on the stack, plain addresses; 3.14: the address of its top, and references
+# 3.12, 3.13: a count of what is on the stack, plain addresses; 3.14: the address of its top, and references
 # with a mark in the low bits: an address with a mark is borrowed, and nobody counts it.
 LOCALS = 9 if sys.version_info < (3, 14) else 10
 
