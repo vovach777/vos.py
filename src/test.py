@@ -49,6 +49,21 @@ int main(int c, char **v)
 }
 X
 cc g.c -o g && ./g -v x12y -e '([0-9]+)y' nothing a7y""")[:3], (5, "child 1 4\nx12y 1-3\na7y 1-2\n", ""))
+ok("an array from its end, and a pointer before its array", vos("-n", r"""cat > e.c <<'X'
+#include <stdio.h>
+static int back(const int *e, int n) { int s = 0; while (n--) s = s * 10 + *--e; return s; }
+static void fill(int *p, int n, int v) { for (int i = 0; i < n; i++) p[i] = v + i; }
+int main(int c, char **v)
+{
+    int b[40]; long x = c, y = x * 3, z = y + x, w = z * y; int a[4], s = 0, *p = b - 9;
+    fill(b, 40, 10); fill(a, 4, 1);
+    for (int i = 9; i < 49; i++) s += p[i];
+    printf("%d %d\n", s, (int)(w + z + y));
+    { int d[3] = {c, c + 1, c + 2}; printf("%d\n", back(d + 3, 3)); }
+    return 0;
+}
+X
+cc e.c -o e && ./e""")[:3], (0, "1180 19\n321\n", ""))
 n = [m for m in tarfile.open(D + "/vos.tar").getnames() if m.startswith(".vos/code")]
 ok("its code is kept", (len(n),), (1,))
 a = vos("echo 2 3 | ./a"); ok("and used", a, (5, "6\n"))
